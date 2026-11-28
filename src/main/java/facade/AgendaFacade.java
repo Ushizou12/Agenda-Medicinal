@@ -57,6 +57,14 @@ public class AgendaFacade {
                 .map(this::toCadastroDTO);
     }
 
+    /** Nomes de todos os usuarios cadastrados (usado pela interface grafica). */
+    public List<String> listarUsuarios() {
+        return cadastroDAO.getDados().stream()
+                .map(c -> c.getUsuario().getNome())
+                .sorted(String.CASE_INSENSITIVE_ORDER)
+                .toList();
+    }
+    
     /** Texto formatado de todos os cadastros (inclui IMC e status dos remedios). */
     public List<String> relatorioCadastros() {
         return cadastroDAO.getDados().stream()
