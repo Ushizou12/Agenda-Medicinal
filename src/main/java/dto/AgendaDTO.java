@@ -10,7 +10,8 @@ import java.util.List;
  * Ao listar, a facade preenche todos os campos.</p>
  *
  * @param id id da agenda no banco ({@code null} se for nova)
- * @param remedio remédio vinculado, ou {@code null} se a agenda não tem remédio
+ * @param remedios remédios vinculados (lista vazia se a agenda não tem remédio;
+ * nunca {@code null})
  * @param statusRemedio texto de status do remédio (preenchido pela facade)
  * @param tarefas tarefas da agenda (lista vazia se não tiver nenhuma; nunca
  * {@code null})
@@ -21,11 +22,12 @@ public record AgendaDTO(
         String nome,
         String descricao,
         boolean concluida,
-        RemedioDTO remedio,
+        List<RemedioDTO> remedios,
         String statusRemedio,
         List<TarefaDTO> tarefas) {
 
     public AgendaDTO {
+        remedios = (remedios == null) ? List.of() : List.copyOf(remedios);
         tarefas = (tarefas == null) ? List.of() : List.copyOf(tarefas);
     }
 }

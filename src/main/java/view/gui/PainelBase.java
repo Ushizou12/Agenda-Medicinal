@@ -1,7 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package view.gui;
 
 import exception.RegraException;
@@ -9,11 +5,6 @@ import facade.AgendaFacade;
 import java.util.function.Supplier;
 import javax.swing.JButton;
 import javax.swing.JPanel;
-
-/**
- *
- * @author mathe
- */
 
 /**
  * Base das abas: guarda a facade, sabe qual e o usuario selecionado na janela

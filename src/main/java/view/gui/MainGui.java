@@ -1,7 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package view.gui;
 
 import dao.AgendaDAOJpa;
@@ -10,11 +6,6 @@ import dao.TarefaDAOJpa;
 import facade.AgendaFacade;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
-
-/**
- *
- * @author mathe
- */
 
 /**
  * Ponto de entrada da interface grafica (equivalente grafico de {@code view.Main}).

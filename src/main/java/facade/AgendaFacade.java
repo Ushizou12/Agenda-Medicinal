@@ -57,18 +57,18 @@ public class AgendaFacade {
                 .map(this::toCadastroDTO);
     }
 
+    /** Texto formatado de todos os cadastros (inclui IMC e status dos remedios). */
+    public List<String> relatorioCadastros() {
+        return cadastroDAO.getDados().stream()
+                .map(Cadastro::toString)
+                .toList();
+    }
+
     /** Nomes de todos os usuarios cadastrados (usado pela interface grafica). */
     public List<String> listarUsuarios() {
         return cadastroDAO.getDados().stream()
                 .map(c -> c.getUsuario().getNome())
                 .sorted(String.CASE_INSENSITIVE_ORDER)
-                .toList();
-    }
-    
-    /** Texto formatado de todos os cadastros (inclui IMC e status dos remedios). */
-    public List<String> relatorioCadastros() {
-        return cadastroDAO.getDados().stream()
-                .map(Cadastro::toString)
                 .toList();
     }
 
@@ -108,6 +108,21 @@ public class AgendaFacade {
     public void adicionarRemedio(String nomeUsuario, RemedioDTO dto) {
         Remedio novo = toRemedio(dto);
         alterar(buscarOuFalhar(nomeUsuario), c -> c.adicionarRemedio(novo));
+    }
+
+    /**
+     * Atualiza os dados de um remedio do usuario, mantendo o id (o remedio e
+     * alterado no lugar, sem perder o vinculo das agendas). Nao mexe na senha.
+     *
+     * @param indice posicao do remedio na lista do usuario
+     */
+    public void atualizarRemedio(String nomeUsuario, int indice, RemedioDTO dto) {
+        Cadastro cadastro = buscarOuFalhar(nomeUsuario);
+        if (indice < 0 || indice >= cadastro.getRemedios().size()) {
+            throw new RegraException("Remedio invalido.");
+        }
+        Remedio novo = toRemedio(dto.comId(cadastro.getRemedios().get(indice).getId()));
+        alterar(cadastro, c -> c.getRemedios().set(indice, novo));
     }
 
     /**
@@ -187,21 +202,20 @@ public class AgendaFacade {
      *
      * @param nomeUsuario dono da agenda (obrigatorio: toda agenda pertence a um
      * cadastro)
-     * @param dto dados da agenda; {@code dto.remedio()} (opcional) so precisa do
-     * id e {@code dto.tarefas()} pode ter zero, uma ou varias tarefas
+     * @param dto dados da agenda; {@code dto.remedios()} (zero, um ou varios) so precisam
+     * do id e {@code dto.tarefas()} pode ter zero, uma ou varias tarefas
      * @return a agenda criada (os ids so sao gerados no banco; para te-los,
      * liste as agendas de novo)
      */
     public AgendaDTO criarAgenda(String nomeUsuario, AgendaDTO dto) {
         Cadastro cadastro = buscarOuFalhar(nomeUsuario);
 
-        Remedio remedio = null;
-        if (dto.remedio() != null) {
-            remedio = buscarRemedio(cadastro, dto.remedio().id());
-        }
+        List<Remedio> remedios = dto.remedios().stream()
+                .map(r -> buscarRemedio(cadastro, r.id()))
+                .toList();
 
         Agenda.Builder builder = new Agenda.Builder(dto.data(), dto.nome(), dto.descricao())
-                .remedio(remedio)
+                .remedios(remedios)
                 .concluida(dto.concluida());
         dto.tarefas().forEach(t -> builder.tarefa(toTarefa(t)));
         Agenda agenda = builder.build();
@@ -223,6 +237,27 @@ public class AgendaFacade {
         }
         agenda.adicionarTarefa(toTarefa(dto));
         agendaDAO.update(agenda);   // o cascade MERGE salva a tarefa nova
+    }
+
+    /**
+     * Troca os remedios vinculados a uma agenda do usuario (zero, um ou varios).
+     *
+     * @param nomeUsuario dono da agenda (so remedios dele podem ser vinculados)
+     * @param agendaId id da agenda
+     * @param remedioIds ids dos remedios que a agenda deve ter daqui para frente
+     */
+    public void definirRemediosDaAgenda(String nomeUsuario, Long agendaId, List<Long> remedioIds) {
+        Cadastro cadastro = buscarOuFalhar(nomeUsuario);
+        Agenda agenda = cadastro.getAgendas().stream()
+                .filter(a -> a.getId() != null && a.getId().equals(agendaId))
+                .findFirst()
+                .orElseThrow(() -> new RegraException("Agenda nao encontrada para este usuario."));
+
+        List<Remedio> remedios = remedioIds.stream()
+                .map(id -> buscarRemedio(cadastro, id))
+                .toList();
+        agenda.definirRemedios(remedios);
+        agendaDAO.update(agenda);   // o merge grava a tabela de juncao
     }
 
     /** Todas as agendas (de todos os usuarios), da data mais antiga para a mais recente. */
@@ -272,6 +307,24 @@ public class AgendaFacade {
                     Integer dias = r.getQtdPilulasRestantes() / r.getPilulasPorDia(); // int -> Integer
                     return r.getNome() + " acaba em " + dias + " dia(s)";
                 });
+    }
+
+    /**
+     * Previsao de reposicao de TODOS os remedios do usuario, do que acaba
+     * primeiro para o que acaba por ultimo (o primeiro da lista e o proximo a
+     * repor).
+     *
+     * @param nomeUsuario dono dos remedios
+     * @return uma linha por remedio; lista vazia se o usuario nao tem remedios
+     */
+    public List<String> previsaoReposicao(String nomeUsuario) {
+        return buscarOuFalhar(nomeUsuario).getRemedios().stream()
+                .sorted(Comparator.comparingInt(
+                        r -> r.getQtdPilulasRestantes() / r.getPilulasPorDia()))
+                .map(r -> r.getNome() + " acaba em "
+                        + (r.getQtdPilulasRestantes() / r.getPilulasPorDia())
+                        + " dia(s) - " + r.getStatusMedicacao())
+                .toList();
     }
 
     /**
@@ -385,7 +438,7 @@ public class AgendaFacade {
                 a.getNome(),
                 a.getDescricao(),
                 a.isConcluida(),
-                a.getRemedio() != null ? toRemedioDTO(a.getRemedio()) : null,
+                a.getRemedios().stream().map(this::toRemedioDTO).toList(),
                 a.getStatusRemedio(),
                 a.getTarefas().stream().sorted().map(this::toTarefaDTO).toList());
     }

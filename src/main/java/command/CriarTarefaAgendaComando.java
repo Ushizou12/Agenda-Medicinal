@@ -4,6 +4,7 @@ import dto.AgendaDTO;
 import dto.RemedioDTO;
 import dto.TarefaDTO;
 import facade.AgendaFacade;
+import java.util.ArrayList;
 import java.util.List;
 import view.AgendaView;
 import view.LeitorConsole;
@@ -45,7 +46,7 @@ public class CriarTarefaAgendaComando implements Comando {
 
     /** Cria uma agenda nova ja contendo a tarefa. */
     private void novaAgenda(String usuario) {
-        RemedioDTO remedio = escolherRemedio(usuario);
+        List<RemedioDTO> remedios = escolherRemedios(usuario);
 
         TarefaDTO tarefa = leitor.lerTarefa();
 
@@ -54,7 +55,7 @@ public class CriarTarefaAgendaComando implements Comando {
         boolean concluida = leitor.lerSimNao("Agenda concluida? (s/n): ");
 
         AgendaDTO dto = new AgendaDTO(null, tarefa.dataLimite(), titulo, descricao,
-                concluida, remedio, null, List.of(tarefa));
+                concluida, remedios, null, List.of(tarefa));
         AgendaDTO criada = facade.criarAgenda(usuario, dto);
 
         System.out.println("\nAgenda criada com sucesso!");
@@ -79,18 +80,23 @@ public class CriarTarefaAgendaComando implements Comando {
         System.out.println("Tarefa vinculada a agenda '" + escolhida.nome() + "' com sucesso!");
     }
 
-    /** Pergunta se quer vincular um remedio do usuario; devolve {@code null} se nao. */
-    private RemedioDTO escolherRemedio(String usuario) {
-        if (!leitor.lerSimNao("Deseja vincular um remedio a esta agenda? (s/n): ")) {
-            return null;
+    /** Deixa vincular um ou varios remedios do usuario; devolve lista vazia se nao quiser nenhum. */
+    private List<RemedioDTO> escolherRemedios(String usuario) {
+        List<RemedioDTO> escolhidos = new ArrayList<>();
+        if (!leitor.lerSimNao("Deseja vincular remedio(s) a esta agenda? (s/n): ")) {
+            return escolhidos;
         }
-        List<RemedioDTO> remedios = facade.listarRemedios(usuario);
-        if (remedios.isEmpty()) {
+        List<RemedioDTO> disponiveis = new ArrayList<>(facade.listarRemedios(usuario));
+        if (disponiveis.isEmpty()) {
             System.out.println("Usuario sem remedios. A agenda sera criada sem remedio.");
-            return null;
+            return escolhidos;
         }
-        System.out.println("Remedios disponiveis:");
-        leitor.exibirOpcoes(remedios.stream().map(RemedioDTO::nome).toList());
-        return remedios.get(leitor.lerIndice("Escolha o numero do remedio: ", remedios.size()));
+        do {
+            System.out.println("Remedios disponiveis:");
+            leitor.exibirOpcoes(disponiveis.stream().map(RemedioDTO::nome).toList());
+            int indice = leitor.lerIndice("Escolha o numero do remedio: ", disponiveis.size());
+            escolhidos.add(disponiveis.remove(indice));   // nao oferece o mesmo duas vezes
+        } while (!disponiveis.isEmpty() && leitor.lerSimNao("Vincular outro remedio? (s/n): "));
+        return escolhidos;
     }
 }

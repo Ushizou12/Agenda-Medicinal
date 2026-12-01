@@ -30,9 +30,9 @@ public final class AgendaView {
 
     /** Texto completo de uma agenda. */
     public static String formatar(AgendaDTO a) {
-        String remedio = (a.remedio() != null)
-                ? a.remedio().nome() + " - " + a.statusRemedio()
-                : "Nenhum";
+        String remedio = a.remedios().isEmpty()
+                ? "Nenhum"
+                : a.remedios().size() + " vinculado(s): " + a.statusRemedio();
         // uma tarefa por linha, alinhadas abaixo do valor (20 = largura do rotulo)
         String tarefas = a.tarefas().isEmpty()
                 ? "Nenhuma"

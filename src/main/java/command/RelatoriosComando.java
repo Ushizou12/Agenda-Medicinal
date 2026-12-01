@@ -42,8 +42,15 @@ public class RelatoriosComando implements Comando {
 
         System.out.println("\n=== PREVISAO DE REPOSICAO DE REMEDIOS ===");
         String usuario = leitor.lerTexto("Nome do usuario: ");
-        facade.proximoARepor(usuario).ifPresentOrElse(
-                resumo -> System.out.println("Proximo remedio a repor: " + resumo),
-                () -> System.out.println("Este usuario nao possui remedios cadastrados."));
+        var previsao = facade.previsaoReposicao(usuario);
+        if (previsao.isEmpty()) {
+            System.out.println("Este usuario nao possui remedios cadastrados.");
+        } else {
+            System.out.println("Do que acaba primeiro para o que acaba por ultimo:");
+            for (int i = 0; i < previsao.size(); i++) {
+                System.out.println("  " + (i + 1) + ". " + previsao.get(i)
+                        + (i == 0 ? "  <-- proximo a repor" : ""));
+            }
+        }
     }
 }

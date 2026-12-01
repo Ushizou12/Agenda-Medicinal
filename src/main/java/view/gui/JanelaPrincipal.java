@@ -1,7 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package view.gui;
 
 import facade.AgendaFacade;
@@ -16,11 +12,6 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import util.JPAUtil;
-
-/**
- *
- * @author mathe
- */
 
 /**
  * Janela principal: escolha do usuario no topo e uma aba para cada area do

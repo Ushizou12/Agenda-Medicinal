@@ -134,22 +134,13 @@ public class Cadastro {
     public boolean removerRemedio(Remedio remedio) {
         boolean removido = remedios.remove(remedio);
         if (removido) {
-            // As agendas que usavam o remedio continuam existindo, so ficam sem
-            // remedio (o banco tambem faz isso com ON DELETE SET NULL).
+            // As agendas que usavam o remedio continuam existindo, so perdem o
+            // vinculo (a linha da tabela de juncao e apagada ao salvar).
             for (Agenda agenda : agendas) {
-                if (mesmoRemedio(agenda.getRemedio(), remedio)) {
-                    agenda.setRemedio(null);
-                }
+                agenda.removerRemedio(remedio);
             }
         }
         return removido;
-    }
-
-    private boolean mesmoRemedio(Remedio a, Remedio b) {
-        if (a == null || b == null) {
-            return false;
-        }
-        return a == b || (a.getId() != null && a.getId().equals(b.getId()));
     }
 
     /**

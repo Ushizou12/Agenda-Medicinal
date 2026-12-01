@@ -1,8 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
-
 package view.gui;
 
 import dto.AgendaDTO;
@@ -12,26 +7,21 @@ import exception.RegraException;
 import facade.AgendaFacade;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
+import java.awt.GridLayout;
 import java.util.List;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
-import javax.swing.JCheckBox;
-import javax.swing.JComboBox;
+import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
-import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
 import view.AgendaView;
-
-/**
- *
- * @author mathe
- */
 
 /**
  * Aba de agendas: tabela de agendas (por data) e, embaixo, as tarefas da
@@ -40,7 +30,7 @@ import view.AgendaView;
 public class PainelAgendas extends PainelBase {
 
     private final DefaultTableModel modelo = new DefaultTableModel(
-            new String[]{"Data", "Compromisso", "Descrição", "Status", "Remédio", "Tarefas"}, 0) {
+            new String[]{"Data", "Compromisso", "Descrição", "Status", "Remédios", "Tarefas"}, 0) {
         @Override
         public boolean isCellEditable(int linha, int coluna) {
             return false;
@@ -68,12 +58,22 @@ public class PainelAgendas extends PainelBase {
         JSplitPane divisor = new JSplitPane(JSplitPane.VERTICAL_SPLIT, new JScrollPane(tabela), scrollTarefas);
         divisor.setResizeWeight(0.6);
 
-        JPanel botoes = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        botoes.add(botao("Nova agenda...", this::novaAgenda));
-        botoes.add(botao("Adicionar tarefa...", this::adicionarTarefa));
-        botoes.add(botao("Concluir / reabrir", this::alternarConclusao));
-        botoes.add(botao("Remover tarefa", this::removerTarefa));
-        botoes.add(botao("Remover agenda", this::removerAgenda));
+        JPanel linhaAgenda = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        linhaAgenda.add(new JLabel("Agenda:"));
+        linhaAgenda.add(botao("Nova...", this::novaAgenda));
+        linhaAgenda.add(botao("Editar...", this::editarAgenda));
+        linhaAgenda.add(botao("Concluir / reabrir", this::alternarConclusao));
+        linhaAgenda.add(botao("Remover", this::removerAgenda));
+
+        JPanel linhaTarefa = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        linhaTarefa.add(new JLabel("Tarefa:"));
+        linhaTarefa.add(botao("Adicionar...", this::adicionarTarefa));
+        linhaTarefa.add(botao("Editar...", this::editarTarefa));
+        linhaTarefa.add(botao("Remover", this::removerTarefa));
+
+        JPanel botoes = new JPanel(new GridLayout(2, 1));
+        botoes.add(linhaAgenda);
+        botoes.add(linhaTarefa);
 
         setLayout(new BorderLayout(8, 8));
         setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
@@ -94,7 +94,8 @@ public class PainelAgendas extends PainelBase {
             modelo.addRow(new Object[]{
                 a.data().format(Formularios.DATA_HORA), a.nome(), a.descricao(),
                 a.concluida() ? "Concluída" : "Pendente",
-                a.remedio() != null ? a.remedio().nome() : "—",
+                a.remedios().isEmpty() ? "—"
+                        : a.remedios().stream().map(RemedioDTO::nome).collect(Collectors.joining(", ")),
                 a.tarefas().size()});
         }
         // mantem a mesma agenda selecionada depois de recarregar
@@ -127,43 +128,44 @@ public class PainelAgendas extends PainelBase {
     /** Cria uma agenda nova ja com a primeira tarefa (mesmo fluxo da opcao 4 do console). */
     private void novaAgenda() {
         String u = usuario();
-        List<RemedioDTO> remedios = facade.listarRemedios(u);
-
-        JTextField titulo = new JTextField();
-        JTextField descricao = new JTextField();
-        JCheckBox concluida = new JCheckBox("Concluída");
-        JComboBox<RemedioDTO> cbRemedio = new JComboBox<>();
-        cbRemedio.addItem(null);                       // null = sem remedio
-        remedios.forEach(cbRemedio::addItem);
-        cbRemedio.setRenderer(Formularios.renderer(RemedioDTO.class, RemedioDTO::nome, "(nenhum)"));
-
-        var form = Formularios.painel(
-                "Título da agenda:", titulo,
-                "Descrição:", descricao,
-                "Remédio (opcional):", cbRemedio,
-                "", concluida);
-        if (!Formularios.confirmar(this, "Nova agenda", form)) {
-            return;
+        if (Formularios.novaAgenda(this, facade.listarRemedios(u), dto -> facade.criarAgenda(u, dto))) {
+            atualizar();
         }
-        TarefaDTO tarefa = Formularios.pedirTarefa(this);
-        if (tarefa == null) {
-            return;
-        }
-        AgendaDTO dto = new AgendaDTO(null, tarefa.dataLimite(), titulo.getText().trim(),
-                descricao.getText().trim(), concluida.isSelected(),
-                (RemedioDTO) cbRemedio.getSelectedItem(), null, List.of(tarefa));
-        facade.criarAgenda(u, dto);
-        atualizar();
     }
 
     private void adicionarTarefa() {
         AgendaDTO agenda = agendaSelecionada();
-        TarefaDTO tarefa = Formularios.pedirTarefa(this);
-        if (tarefa == null) {
-            return;
+        if (Formularios.tarefa(this, null, dto -> facade.adicionarTarefa(agenda.id(), dto))) {
+            atualizar();
         }
-        facade.adicionarTarefa(agenda.id(), tarefa);
-        atualizar();
+    }
+
+    /** Edita titulo, descricao, situacao e remedios (zero, um ou varios) da agenda selecionada. */
+    private void editarAgenda() {
+        String u = usuario();
+        AgendaDTO a = agendaSelecionada();
+        if (Formularios.editarAgenda(this, a, facade.listarRemedios(u), dados -> {
+            facade.atualizarAgenda(a.id(), dados.nome(), dados.descricao(), dados.concluida());
+            facade.definirRemediosDaAgenda(u, a.id(), dados.remedios().stream().map(RemedioDTO::id).toList());
+        })) {
+            atualizar();
+        }
+    }
+
+    /** Edita a tarefa selecionada na lista de baixo (ela continua na mesma agenda). */
+    private void editarTarefa() {
+        agendaSelecionada();
+        TarefaDTO atual = listaTarefas.getSelectedValue();
+        if (atual == null) {
+            throw new RegraException("Selecione uma tarefa na lista de baixo.");
+        }
+        if (Formularios.tarefa(this, atual, dto -> {
+            if (!facade.atualizarTarefa(atual.id(), dto)) {
+                throw new RegraException("Não foi possível atualizar a tarefa.");
+            }
+        })) {
+            atualizar();
+        }
     }
 
     private void alternarConclusao() {

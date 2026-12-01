@@ -1,8 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
-
 package view.gui;
 
 import dto.TarefaDTO;
@@ -16,11 +11,6 @@ import javax.swing.BorderFactory;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import model.Categoria;
-
-/**
- *
- * @author mathe
- */
 
 /** Aba de relatorios (equivalente grafico da opcao 13 do console). */
 public class PainelRelatorios extends PainelBase {
@@ -65,9 +55,12 @@ public class PainelRelatorios extends PainelBase {
         if (u == null) {
             sb.append("  Selecione um usuário.\n");
         } else {
-            sb.append("  ").append(facade.proximoARepor(u)
-                    .map(r -> "Próximo remédio a repor: " + r)
-                    .orElse("Este usuário não possui remédios cadastrados.")).append('\n');
+            List<String> previsao = facade.previsaoReposicao(u);
+            if (previsao.isEmpty()) {
+                sb.append("  Este usuário não possui remédios cadastrados.\n");
+            } else {
+                previsao.forEach(linha -> sb.append("  ").append(linha).append('\n'));
+            }
         }
 
         texto.setText(sb.toString());

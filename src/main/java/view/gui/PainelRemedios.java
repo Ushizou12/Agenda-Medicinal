@@ -1,8 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
-
 package view.gui;
 
 import dto.RemedioDTO;
@@ -10,6 +5,7 @@ import exception.RegraException;
 import facade.AgendaFacade;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
+import java.util.List;
 import java.util.function.Supplier;
 import javax.swing.BorderFactory;
 import javax.swing.JPanel;
@@ -17,11 +13,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
-
-/**
- *
- * @author mathe
- */
 
 /** Aba de remedios do usuario: lista, adiciona e remove. */
 public class PainelRemedios extends PainelBase {
@@ -34,6 +25,7 @@ public class PainelRemedios extends PainelBase {
         }
     };
     private final JTable tabela = new JTable(modelo);
+    private List<RemedioDTO> remedios = List.of();
 
     public PainelRemedios(AgendaFacade facade, Supplier<String> usuarioAtual) {
         super(facade, usuarioAtual);
@@ -41,6 +33,7 @@ public class PainelRemedios extends PainelBase {
 
         JPanel botoes = new JPanel(new FlowLayout(FlowLayout.LEFT));
         botoes.add(botao("Adicionar remédio...", this::adicionar));
+        botoes.add(botao("Editar selecionado...", this::editar));
         botoes.add(botao("Remover selecionado", this::remover));
 
         setLayout(new BorderLayout(8, 8));
@@ -53,10 +46,8 @@ public class PainelRemedios extends PainelBase {
     public void atualizar() {
         modelo.setRowCount(0);
         String u = usuarioOuNull();
-        if (u == null) {
-            return;
-        }
-        for (RemedioDTO r : facade.listarRemedios(u)) {
+        remedios = (u == null) ? List.of() : facade.listarRemedios(u);
+        for (RemedioDTO r : remedios) {
             modelo.addRow(new Object[]{r.nome(), r.descricao(), r.qtdPilulasAtual(),
                 r.dataInicioMedicacao().format(Formularios.DATA),
                 String.format("%.2f", r.preco()), r.pilulasPorDia()});
@@ -65,12 +56,21 @@ public class PainelRemedios extends PainelBase {
 
     private void adicionar() {
         String u = usuario();
-        RemedioDTO novo = Formularios.pedirRemedio(this);
-        if (novo == null) {
-            return;
+        if (Formularios.remedio(this, null, dto -> facade.adicionarRemedio(u, dto))) {
+            atualizar();
         }
-        facade.adicionarRemedio(u, novo);
-        atualizar();
+    }
+
+    private void editar() {
+        String u = usuario();
+        int linha = tabela.getSelectedRow();
+        if (linha < 0 || linha >= remedios.size()) {
+            throw new RegraException("Selecione um remédio na tabela.");
+        }
+        // a ordem da tabela = ordem da lista da facade
+        if (Formularios.remedio(this, remedios.get(linha), dto -> facade.atualizarRemedio(u, linha, dto))) {
+            atualizar();
+        }
     }
 
     private void remover() {

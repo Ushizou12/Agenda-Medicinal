@@ -6,7 +6,9 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.ManyToOne;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import java.time.LocalDateTime;
@@ -18,12 +20,10 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
-import org.hibernate.annotations.OnDelete;
-import org.hibernate.annotations.OnDeleteAction;
 
 /**
- * Representa um item de agenda, que pode estar vinculado a um remédio e possui
- * uma lista de tarefas (zero, uma ou várias).
+ * Representa um item de agenda, que pode estar vinculado a zero, um ou vários
+ * remédios e possui uma lista de tarefas (zero, uma ou várias).
  *
  * <p>As tarefas pertencem à agenda: ao remover a agenda, todas as suas tarefas
  * são removidas junto ({@code cascade = ALL}); ao tirar uma tarefa da lista, ela
@@ -43,11 +43,17 @@ public class Agenda {
     private String nome;
     private String descricao;
     
-    // Se o remedio for apagado, a agenda continua existindo, so que sem remedio
-    // (o banco coloca remedio_id = NULL).
-    @ManyToOne
-    @OnDelete(action = OnDeleteAction.SET_NULL)
-    private Remedio remedio;
+    // Uma agenda pode ter VARIOS remedios (e um remedio pode estar em varias
+    // agendas): tabela de juncao agenda_remedios. Se um remedio for apagado, a
+    // agenda continua existindo, so perde o vinculo (ver Cadastro.removerRemedio).
+    // FetchMode.SELECT: evita MultipleBagFetchException (varias listas EAGER).
+    @ManyToMany(fetch = FetchType.EAGER)
+    @JoinTable(name = "agenda_remedios",
+            joinColumns = @JoinColumn(name = "agenda_id"),
+            inverseJoinColumns = @JoinColumn(name = "remedio_id"))
+    @Fetch(FetchMode.SELECT)
+    @OrderBy("id")
+    private List<Remedio> remedios = new ArrayList<>();
     
     // Lado inverso (mappedBy): a chave estrangeira fica em Tarefa.agenda.
     // ALL: salvar/atualizar/REMOVER a agenda faz o mesmo com as tarefas.
@@ -76,7 +82,7 @@ public class Agenda {
         setData(builder.data);
         setNome(builder.nome);
         setDescricao(builder.descricao);
-        this.remedio = builder.remedio;
+        builder.remedios.forEach(this::adicionarRemedio);
         this.concluida = builder.concluida;
         builder.tarefas.forEach(this::adicionarTarefa);
     }
@@ -219,33 +225,74 @@ public class Agenda {
     }
 
     /**
-     * @return o remédio vinculado a este item de agenda, ou {@code null} se não
-     * houver
+     * @return os remédios vinculados a este item de agenda (visão somente
+     * leitura; lista vazia se não houver nenhum)
      */
-    public Remedio getRemedio() {
-        return remedio;
+    public List<Remedio> getRemedios() {
+        return Collections.unmodifiableList(remedios);
     }
 
     /**
-     * Define o remédio vinculado a este item de agenda.
+     * Vincula um remédio a esta agenda. Se ele já estiver vinculado, nada
+     * acontece.
      *
-     * @param remedio remédio a vincular (pode ser {@code null})
+     * @param remedio remédio a vincular; não pode ser nulo
+     * @throws IllegalArgumentException se {@code remedio} for nulo
      */
-    public void setRemedio(Remedio remedio) {
-        this.remedio = remedio;
+    public void adicionarRemedio(Remedio remedio) {
+        if (remedio == null) {
+            throw new IllegalArgumentException("Remedio nao pode ser nulo.");
+        }
+        if (remedios.stream().noneMatch(r -> mesmoRemedio(r, remedio))) {
+            remedios.add(remedio);
+        }
     }
 
     /**
-     * Consulta o status de estoque do remédio vinculado a este item de agenda.
+     * Desvincula um remédio desta agenda (o remédio em si não é apagado).
      *
-     * @return o status do remédio, ou uma mensagem indicando que não há remédio
-     * vinculado
+     * @param remedio remédio a desvincular
+     * @return {@code true} se ele estava vinculado
+     */
+    public boolean removerRemedio(Remedio remedio) {
+        return remedios.removeIf(r -> mesmoRemedio(r, remedio));
+    }
+
+    /**
+     * Troca todos os remédios vinculados pelos informados.
+     *
+     * @param novos novos remédios (pode ser vazio, não pode ser nulo)
+     */
+    public void definirRemedios(List<Remedio> novos) {
+        if (novos == null) {
+            throw new IllegalArgumentException("Lista de remedios nao pode ser nula.");
+        }
+        remedios.clear();
+        novos.forEach(this::adicionarRemedio);
+    }
+
+    /** Compara pelo id (ou pela propria instancia, se ainda nao foi salvo). */
+    private static boolean mesmoRemedio(Remedio a, Remedio b) {
+        if (a == null || b == null) {
+            return false;
+        }
+        return a == b || (a.getId() != null && a.getId().equals(b.getId()));
+    }
+
+    /**
+     * Consulta o status de estoque dos remédios vinculados a este item de
+     * agenda.
+     *
+     * @return "Nome - status" de cada remédio, separados por "; ", ou uma
+     * mensagem indicando que não há remédio vinculado
      */
     public String getStatusRemedio() {
-        if (remedio == null) {
+        if (remedios.isEmpty()) {
             return "Nenhum remédio vinculado";
         }
-        return remedio.getStatusMedicacao();
+        return remedios.stream()
+                .map(r -> r.getNome() + " - " + r.getStatusMedicacao())
+                .collect(Collectors.joining("; "));
     }
 
     @Override
@@ -300,7 +347,7 @@ public class Agenda {
                 data,
                 descricao,
                 concluida ? "Concluído" : "Pendente",
-                remedio != null ? remedio.getNome() + " - " + remedio.getStatusMedicacao() : "Nenhum",
+                remedios.isEmpty() ? "Nenhum" : getStatusRemedio(),
                 tarefas.isEmpty() ? "Nenhuma"
                         : tarefas.stream().map(Tarefa::getNome).collect(Collectors.joining(", "))
         );
@@ -312,7 +359,7 @@ public class Agenda {
         private LocalDateTime data;
         private String nome;
         private String descricao;
-        private Remedio remedio;
+        private final List<Remedio> remedios = new ArrayList<>();
         private final List<Tarefa> tarefas = new ArrayList<>();
         private boolean concluida;
 
@@ -322,8 +369,17 @@ public class Agenda {
             this.descricao = descricao;
         }
 
+        /** Vincula um remedio; pode ser chamado varias vezes ({@code null} e ignorado). */
         public Builder remedio(Remedio remedio) {
-            this.remedio = remedio;
+            if (remedio != null) {
+                this.remedios.add(remedio);
+            }
+            return this;
+        }
+
+        /** Vincula varios remedios de uma vez. */
+        public Builder remedios(List<Remedio> remedios) {
+            remedios.forEach(this::remedio);
             return this;
         }
 
