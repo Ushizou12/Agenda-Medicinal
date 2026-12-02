@@ -258,6 +258,14 @@ public class Agenda {
         return remedios.removeIf(r -> mesmoRemedio(r, remedio));
     }
 
+    /** Remove todos os vínculos com remédios sem excluir os próprios remédios.
+     * Usado antes de excluir o cadastro, pois os remédios pertencem ao cadastro
+     * e também podem estar referenciados pela tabela de junção desta agenda.
+     */
+    public void desvincularTodosRemedios() {
+        remedios.clear();
+    }
+
     /**
      * Troca todos os remédios vinculados pelos informados.
      *

@@ -39,6 +39,15 @@ public class CadastroDAOJpa extends GenericJpaDAO<Cadastro> implements CadastroD
             if (existente == null) {
                 return false;
             }
+
+            // Remedio e Agenda têm uma relação ManyToMany pela tabela
+            // AGENDA_REMEDIOS. CascadeType.ALL em Cadastro também tenta excluir
+            // os Remedios, mas não apaga automaticamente as linhas dessa tabela
+            // antes da exclusão do Remedio. Limpamos primeiro os vínculos.
+            existente.getAgendas().forEach(model.Agenda::desvincularTodosRemedios);
+            em.flush(); // garante DELETEs em AGENDA_REMEDIOS antes dos Remedios
+
+            // CascadeType.ALL + orphanRemoval exclui agendas, tarefas e remédios.
             em.remove(existente);
             return true;
         });
